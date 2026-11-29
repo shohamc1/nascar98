@@ -3222,6 +3222,44 @@ struct KeyState {
     u16 vag;
     s16 voice;
 };
+/* Collects the tones of the current program whose note range holds the
+ * current note. Returns how many it found. */
+static __inline__ u8 SpuVmSelectTones(u8 *toneList, u8 *vagList) {
+    extern u8 D_800B9DC4[];
+    extern u8 D_800B9DC6[];
+    extern u8 D_800B9DCB[];
+    extern u8 D_800B9950[];
+    extern u8 keyToneCountRead[] asm("D_800B9DC4");
+    u8 *toneAttr;
+    s32 count;
+    s32 selected;
+    s32 oldCount;
+    u8 tone;
+
+    count = 0;
+    tone = 0;
+    if (tone >= keyToneCountRead[0]) {
+        goto done;
+    }
+findTone:
+    toneAttr = (u8 *)(((D_800B9DCB[0] * 16 + tone) << 5) + *(s32 *)D_800B9950);
+    if (toneAttr[6] <= D_800B9DC6[0] && toneAttr[7] >= D_800B9DC6[0]) {
+        selected = (u8)count;
+        oldCount = count;
+        count++;
+        vagList[selected] = toneAttr[0x16];
+        toneList[(u8)oldCount] = tone;
+    }
+    do {
+        tone++;
+        if (tone < D_800B9DC4[0]) {
+            goto findTone;
+        }
+    } while (0);
+done:
+    return count;
+}
+
 s32 SpuVmKeyOn(seq, vabId, prog, note, volume, pan)
 s16 seq;
 s16 vabId;
@@ -3240,7 +3278,6 @@ u16 pan;
     extern u8 D_800B9DCE[];
     extern u8 D_800B9DCF[];
     extern u8 D_800B9DC4[];
-    extern u8 keyToneCountRead[] asm("D_800B9DC4");
     extern u8 D_800B9DCB[];
     extern u8 D_800B9928[];
     extern u8 D_800B9930[];
@@ -3264,17 +3301,10 @@ u16 pan;
     u8 vags[128];
     u8 tones[128];
     s32 mask;
-    u8 tone;
-    s32 count;
-    u32 vagCount;
+    u8 vagCount;
     u8 i;
     s16 voice;
-    s32 selected;
-    s32 oldCount;
     u8 *progAttr;
-    u8 *vagList;
-    u8 *toneList;
-    u8 *toneAttr;
     u8 *selectedTone;
     u8 *voiceLimit;
     struct SeqStruct *score;
@@ -3303,40 +3333,10 @@ u16 pan;
     if (volume == 0) {
         mask = keyOff(seq, vabId, prog, note & 0xFFFF);
     } else {
-        count = 0;
-        toneList = tones;
-        vagList = vags;
-        tone = 0;
-        if (tone >= keyToneCountRead[0]) {
-            goto tonesDone;
-        }
-    findTone:
+        vagCount = SpuVmSelectTones(tones, vags);
         {
-            toneAttr =
-                (u8 *)(((D_800B9DCB[0] * 16 + tone) << 5) + *(s32 *)D_800B9950);
-            if (toneAttr[6] <= D_800B9DC6[0] && toneAttr[7] >= D_800B9DC6[0]) {
-                selected = (u8)count;
-                oldCount = count;
-                count++;
-                vagList[selected] = toneAttr[0x16];
-                toneList[(u8)oldCount] = tone;
-            }
-        }
-        do {
-            tone++;
-            if (tone < D_800B9DC4[0]) {
-                goto findTone;
-            }
-        } while (0);
-    tonesDone:
-        {
-            /* Keep the count in v0 for the copy and first loop test. */
-            register u32 narrowedCount asm("v0");
-            narrowedCount = (u8)count;
-            vagCount = narrowedCount;
-            asm("" : "=r"(narrowedCount) : "0"(narrowedCount));
             i = 0;
-            if (narrowedCount != 0) {
+            if (vagCount != 0) {
                 do {
                     keyState[0].vag = vags[(u8)i];
                     keyState[0].tone = tones[(u8)i];

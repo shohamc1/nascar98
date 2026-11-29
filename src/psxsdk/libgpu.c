@@ -1746,106 +1746,16 @@ s32 _param(s32 arg0) {
 
 /* SPDX-License-Identifier: MIT */
 
-extern s32 D_8009DB94[];
-extern s32 D_8009DB98[];
 extern s32 D_8009DB9C[];
 extern volatile s32 D_8009DA98[];
 extern u8 D_8009DA91[];
-extern s32 *D_8009DB70[];
 extern s32 D_8009DB84[];
 extern s32 D_8009DB88[];
 extern s32 D_8009DB8C[];
-extern s32 D_800BC558[];
-extern s32 D_800BC550[];
-extern s32 D_800BC554[];
-extern s32 D_800BC54C[];
 extern void set_alarm(void);
 extern s32 get_alarm(void);
 extern s32 _exeque(void);
 extern s32 SetIntrMaskFull(s32 arg0) asm("SetIntrMask");
-
-s32 _addque2(Callback func, s32 *arg, s32 size, s32 arg2);
-
-s32 _addque(Callback func, s32 *arg, s32 arg2) {
-    return _addque2(func, arg, 0, arg2);
-}
-
-s32 _addque2(Callback func, s32 *arg, s32 size, s32 arg2) {
-    s32 i;
-    s32 *cursor;
-    s32 *buf;
-    s32 old;
-    s32 spinMask;
-    s32 debugFlag;
-    s32 dmaStat;
-    s32 status;
-    register s32 idxv asm("v1");
-
-    set_alarm();
-    while (((D_8009DB94[0] + 1) & 0x3F) == D_8009DB98[0]) {
-        if (get_alarm() != 0) {
-            return -1;
-        }
-        _exeque();
-    }
-    old = SetIntrMaskFull(0);
-    D_8009DA98[0] = 1;
-    do {
-        debugFlag = D_8009DA91[0];
-    } while (0);
-
-    D_8009DB9C[0] = old;
-    spinMask = 0x4000000;
-    if (debugFlag != 0) {
-        if (D_8009DB94[0] != D_8009DB98[0]) {
-            goto queue;
-        }
-        asm("");
-        dmaStat = *D_8009DB70[0];
-        if ((dmaStat & 0x1000000) != 0) {
-            goto queue;
-        }
-        if (D_8009DA9C[0] != 0) {
-            goto queue;
-        }
-    }
-    do {
-        status = *(volatile s32 *)D_8009DB64[0];
-    } while ((status & spinMask) == 0);
-    func(arg, arg2);
-    *(volatile Callback *)&D_8009DB84[0] = func;
-    D_8009DB88[0] = (s32)arg;
-    D_8009DB8C[0] = arg2;
-    SetIntrMaskFull(D_8009DB9C[0]);
-    return 0;
-queue:
-    DMACallback(2, _exeque);
-    i = 0;
-    if (size != 0) {
-        buf = D_800BC558;
-        cursor = arg;
-        asm("" : : "r"(size));
-    copyLoop:
-        if (i < size / 4) {
-            idxv = D_8009DB94[0];
-            *(s32 *)(i * 4 + (idxv * 0x60 + (u32)buf)) = *cursor;
-            cursor++;
-            i++;
-            asm("");
-            goto copyLoop;
-        }
-        *(s32 *)((u8 *)D_800BC550 + D_8009DB94[0] * 0x60) =
-            D_8009DB94[0] * 0x60 + (u32)D_800BC558;
-    } else {
-        *(s32 *)((u8 *)D_800BC550 + D_8009DB94[0] * 0x60) = (s32)arg;
-    }
-    *(s32 *)((u8 *)D_800BC554 + D_8009DB94[0] * 0x60) = arg2;
-    *(Callback *)((u8 *)D_800BC54C + D_8009DB94[0] * 0x60) = func;
-    ((s32 *)D_8009DB98)[-1] = (D_8009DB94[0] + 1) & 0x3F;
-    SetIntrMaskFull(D_8009DB9C[0]);
-    _exeque();
-    return (((s32 *)D_8009DB9C)[-2] - D_8009DB98[0]) & 0x3F;
-}
 
 typedef struct GpuQueueItem {
     void (*func)(s32 *, s32);
@@ -1864,6 +1774,63 @@ extern volatile GpuQueueItem gpuQueue[];
 extern volatile GpuLast gpuLast;
 extern volatile s32 _qin;
 extern volatile s32 _qout;
+
+s32 _addque2(Callback func, s32 *arg, s32 size, s32 arg2);
+
+s32 _addque(Callback func, s32 *arg, s32 arg2) {
+    return _addque2(func, arg, 0, arg2);
+}
+
+s32 _addque2(Callback func, s32 *arg, s32 size, s32 arg2) {
+    s32 i;
+    s32 old;
+    s32 debugFlag;
+    s32 spinMask;
+    s32 status;
+
+    set_alarm();
+    while (((_qin + 1) & 0x3F) == _qout) {
+        if (get_alarm() != 0) {
+            return -1;
+        }
+        _exeque();
+    }
+    old = SetIntrMaskFull(0);
+    D_8009DA98[0] = 1;
+    do {
+        debugFlag = D_8009DA91[0];
+    } while (0);
+    D_8009DB9C[0] = old;
+    spinMask = 0x4000000;
+    if (debugFlag == 0 ||
+        (_qin == _qout && !(*DMA2_CHCR & 0x1000000) && D_8009DA9C[0] == 0)) {
+        do {
+            status = *(volatile s32 *)D_8009DB64[0];
+        } while ((status & spinMask) == 0);
+        func(arg, arg2);
+        gpuLast.func = func;
+        gpuLast.arg = arg;
+        gpuLast.arg2 = arg2;
+        SetIntrMaskFull(D_8009DB9C[0]);
+        return 0;
+    }
+    DMACallback(2, _exeque);
+    if (size != 0) {
+        for (i = 0; i < size / 4; i++) {
+            gpuQueue[_qin].data[i] = arg[i];
+        }
+        gpuQueue[_qin].arg = (s32 *)gpuQueue[_qin].data;
+    } else {
+        gpuQueue[_qin].arg = arg;
+    }
+    gpuQueue[_qin].arg2 = arg2;
+    gpuQueue[_qin].func = func;
+    _qin = (_qin + 1) & 0x3F;
+    SetIntrMaskFull(D_8009DB9C[0]);
+    _exeque();
+    return (_qin - _qout) & 0x3F;
+}
+
 extern s32 gpuSavedMask;
 extern s32 gpuSavedMask2;
 extern s32 gpuAlarmEnd;

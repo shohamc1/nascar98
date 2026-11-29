@@ -9395,7 +9395,6 @@ void func_800328AC(void *objects, s32 count) {
         }
         gte_op(nclip);
         w8 = *(s32 *)&((Face *)(object - 0x1))->r0;
-        asm volatile("nop");
         wC = w8 & 0xFF;
         w8 >>= 8;
         w10 = w8 & 0xFF;
@@ -9435,7 +9434,6 @@ void func_800328AC(void *objects, s32 count) {
         gte_ldv0(vec0);
         gte_mfc2_nonop(gteWord, 7);
         v0s = ((Face *)(object - 0x1))->depth;
-        asm volatile("nop");
         gteWord = gteWord + v0s * 4;
         gte_op(rtps);
         w14 = gteWord >> 4;
@@ -10068,7 +10066,6 @@ void func_80033704(s16 *out) {
     if (a2 < 0) {
         a2 = 0;
     }
-    asm(".L80033724:");
     a1 = 4;
     if (a2 >= v1) {
         asm("subu %0, $0, %1" : "=r"(neg) : "r"(v1));

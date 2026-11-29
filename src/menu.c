@@ -5082,7 +5082,7 @@ panelLoop:
         {
             s32 colorS;
             register s32 xpos asm("$20");
-            register s32 blue asm("$19");
+            s32 blue;
             register s8 initialArrowIndex asm("$23");
             s8 arrowIndex;
             register s32 heightDelta asm("$5");

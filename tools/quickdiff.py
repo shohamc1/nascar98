@@ -39,10 +39,12 @@ def compile_tu(tu: str, obj: str) -> None:
         [cc1, "-O2", "-G" + os.environ.get("GP", "8"), f"-mcpu={cpu}", "-mips1", "-mgas", "-msoft-float",
          "-fgnu-linker", "-quiet", "-w"],
         stdin=cpp.stdout, stdout=subprocess.PIPE)
+    cpp.stdout.close()  # let cpp get SIGPIPE if cc1 exits early
     maspsx = subprocess.Popen(
         [".venv/bin/python", "tools/maspsx_extern.py", "--aspsx-version=2.34",
          "-G8", "--dont-force-G0", "--expand-div"],
         stdin=c.stdout, stdout=subprocess.PIPE)
+    c.stdout.close()
     asm = maspsx.stdout.read()
     for p in (cpp, c, maspsx):
         p.wait()
