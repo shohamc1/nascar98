@@ -1400,126 +1400,38 @@ s32 get_mode(s32 dfe, s32 dtd, s32 tpage) {
 /* SPDX-License-Identifier: MIT */
 
 u32 get_cs(s16 x, s16 y) {
-    volatile u16 *px;
-    volatile u16 *py;
-    register s32 cmdBase asm("$4");
-    volatile u8 *pm;
-    s32 xmax;
-    s32 mx;
-    s32 clipX;
-    s32 xv;
-    s32 yv;
-    s32 ymax;
-    s32 my;
-    s32 clipY;
-    s32 word1;
-    s32 word0;
+    s32 xMax;
+    s32 yMax;
 
-    clipX = 0;
-    if (x >= 0) {
-        px = (volatile u16 *)D_8009DA94;
-        xmax = (s16)px[0];
-        mx = xmax - 1;
-        xv = x;
-        if (mx < x) {
-            xv = mx;
-        }
-        clipX = xv;
-    }
-    do {
-        x = clipX;
-    } while (0);
-
-    yv = y;
-    clipY = 0;
-    if (yv >= 0) {
-        py = (volatile u16 *)D_8009DA96;
-        ymax = (s16)py[0];
-        my = ymax - 1;
-        if (my < yv) {
-            yv = my;
-        }
-        clipY = yv;
-    }
-    pm = D_8009DA90;
-    if ((u32)(pm[0] - 1) >= 2) {
-        word1 = clipY & 0x3FF;
-        word1 = word1 << 0xA;
-        word0 = x & 0x3FF;
-        cmdBase = 0xE3000000;
+    x = x < 0 ? 0
+              : (xMax = (s16) * (volatile u16 *)D_8009DA94 - 1,
+                 x > xMax ? xMax : x);
+    y = y < 0 ? 0
+              : (yMax = (s16) * (volatile u16 *)D_8009DA96 - 1,
+                 y > yMax ? yMax : y);
+    if ((u32)(*(volatile u8 *)D_8009DA90 - 1) <= 1) {
+        return 0xE3000000 | ((y & 0xFFF) << 12) | (x & 0xFFF);
     } else {
-        word1 = clipY & 0xFFF;
-        word1 = word1 << 0xC;
-        word0 = x & 0xFFF;
-        cmdBase = 0xE3000000;
-    }
-    if (mx) {
-        return word1 | (word0 | cmdBase);
-    } else {
-        return word1 | (word0 | cmdBase);
+        return 0xE3000000 | ((y & 0x3FF) << 10) | (x & 0x3FF);
     }
 }
 
 /* SPDX-License-Identifier: MIT */
 
 u32 get_ce(s16 x, s16 y) {
-    volatile u16 *px;
-    volatile u16 *py;
-    register s32 cmdBase asm("$4");
-    volatile u8 *pm;
-    s32 xmax;
-    s32 mx;
-    s32 clipX;
-    s32 xv;
-    s32 yv;
-    s32 ymax;
-    s32 my;
-    s32 clipY;
-    s32 word1;
-    s32 word0;
+    s32 xMax;
+    s32 yMax;
 
-    clipX = 0;
-    if (x >= 0) {
-        px = (volatile u16 *)D_8009DA94;
-        xmax = (s16)px[0];
-        mx = xmax - 1;
-        xv = x;
-        if (mx < x) {
-            xv = mx;
-        }
-        clipX = xv;
-    }
-    do {
-        x = clipX;
-    } while (0);
-
-    yv = y;
-    clipY = 0;
-    if (yv >= 0) {
-        py = (volatile u16 *)D_8009DA96;
-        ymax = (s16)py[0];
-        my = ymax - 1;
-        if (my < yv) {
-            yv = my;
-        }
-        clipY = yv;
-    }
-    pm = D_8009DA90;
-    if ((u32)(pm[0] - 1) >= 2) {
-        word1 = clipY & 0x3FF;
-        word1 = word1 << 0xA;
-        word0 = x & 0x3FF;
-        cmdBase = 0xE4000000;
+    x = x < 0 ? 0
+              : (xMax = (s16) * (volatile u16 *)D_8009DA94 - 1,
+                 x > xMax ? xMax : x);
+    y = y < 0 ? 0
+              : (yMax = (s16) * (volatile u16 *)D_8009DA96 - 1,
+                 y > yMax ? yMax : y);
+    if ((u32)(*(volatile u8 *)D_8009DA90 - 1) <= 1) {
+        return 0xE4000000 | ((y & 0xFFF) << 12) | (x & 0xFFF);
     } else {
-        word1 = clipY & 0xFFF;
-        word1 = word1 << 0xC;
-        word0 = x & 0xFFF;
-        cmdBase = 0xE4000000;
-    }
-    if (mx) {
-        return word1 | (word0 | cmdBase);
-    } else {
-        return word1 | (word0 | cmdBase);
+        return 0xE4000000 | ((y & 0x3FF) << 10) | (x & 0x3FF);
     }
 }
 

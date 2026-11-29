@@ -175,12 +175,9 @@ void *startIntr(void) {
     HookEntryInt(intrEnv.buf);
     intrEnv.initialized = 1;
     pCallbacks->VSyncCallbacks = (void *)startIntrVSync();
-    {
-        register struct Callbacks *cb asm("a0");
-        void *dma = startIntrDMA();
-        cb = pCallbacks;
-        cb->DMACallback = dma;
-    }
+    /* A 64-bit return keeps v0 and v1 busy, so retail loads pCallbacks
+       into a0 (decomp.me scratches of intr.c v1.73 do the same). */
+    pCallbacks->DMACallback = (void *)((long long (*)(void))startIntrDMA)();
     _96_remove();
     ExitCriticalSection();
     return &intrEnv;

@@ -1281,74 +1281,62 @@ extern s32 D_800A26C4ClearRead[];
 extern s32 D_800A26C4ClearWrite[];
 extern s32 D_800A26D0Clear0[];
 extern s32 D_800A26D0Clear2[];
-extern s32 D_800A26E0ClearCheck[];
-extern s32 D_800A26E0ClearSave[];
-extern s32 D_800A26E0ClearWrite[];
-extern s32 D_800A26E0ClearRestore[];
+extern volatile s32 D_800A26E0ClearCheck;
+extern volatile s32 D_800A26E0ClearSave;
+extern volatile s32 D_800A26E0ClearWrite;
+extern volatile s32 D_800A26E0ClearRestore;
 long SpuClearReverbWorkArea(long reverbMode) {
-    volatile s32 sp10;
-    s32 temp_a0;
-    s32 *temp_s1;
-    s32 *new_var;
-    s32 temp_s4;
-    s32 var_s2;
-    s32 var_s3;
-    s32 var_s5;
-    u32 var_s0;
-    u32 var_s1;
-    sp10 = 0;
-    var_s5 = 0;
-    if ((u32)reverbMode >= 10)
+    volatile s32 callback;
+    s32 oldTransMode;
+    s32 addr;
+    s32 more;
+    s32 transModeCleared;
+    u32 chunk;
+    u32 left;
+
+    callback = 0;
+    transModeCleared = 0;
+    if ((u32)reverbMode >= 10 ||
+        _SpuIsInAllocateArea_(D_800A2710Clear[reverbMode]) != 0) {
         return -1;
-    new_var = D_800A2710Clear;
-    temp_s1 = new_var + reverbMode;
-    if (_SpuIsInAllocateArea_(*temp_s1) != 0)
-        return -1;
+    }
     if (reverbMode == 0) {
-        var_s1 = 0x10 << D_800A26D0Clear0[0];
-        var_s2 = 0xFFF0 << D_800A26D0Clear0[0];
+        left = 0x10 << D_800A26D0Clear0[0];
+        addr = 0xFFF0 << D_800A26D0Clear0[0];
     } else {
-        temp_a0 = *temp_s1;
-        var_s1 = (0x10000 - temp_a0) << D_800A26D0Clear2[0];
-        var_s2 = temp_a0 << D_800A26D0Clear2[0];
+        left = (0x10000 - D_800A2710Clear[reverbMode]) << D_800A26D0Clear2[0];
+        addr = D_800A2710Clear[reverbMode] << D_800A26D0Clear2[0];
     }
-    temp_s4 = D_800A26C4ClearRead[0];
-    if (temp_s4 == 1) {
+    oldTransMode = D_800A26C4ClearRead[0];
+    if (oldTransMode == 1) {
         D_800A26C4ClearWrite[0] = 0;
-        var_s5 = 1;
+        transModeCleared = 1;
     }
-    if (D_800A26E0ClearCheck[0] != 0) {
-        do {
-            var_s3 = 1;
-        } while (0);
-        sp10 = D_800A26E0ClearSave[0];
-        do {
-        } while (0);
-        D_800A26E0ClearWrite[0] = 0;
+    more = 1;
+    if (D_800A26E0ClearCheck != 0) {
+        callback = D_800A26E0ClearSave;
+        D_800A26E0ClearWrite = 0;
     }
-    asm("" : "=r"(var_s1) : "0"(var_s1));
     do {
-        do {
-            var_s0 = var_s1;
-            if (var_s1 >= 0x401) {
-                var_s0 = 0x400;
-            } else {
-                var_s3 = 0;
-            }
-            _spu_t(2, (u32)var_s2);
-            _spu_t(1);
-            _spu_t(3, D_800A22A0Clear, var_s0);
-            temp_a0 = D_800A2298Clear[0];
-            asm volatile("" : : "r"(temp_a0));
-            var_s1 -= 0x400;
-            var_s2 += 0x400;
-            WaitEvent(temp_a0);
-        } while (var_s3 != 0);
-    } while (0);
-    if (var_s5 != 0)
-        D_800A26C4ClearWrite[0] = temp_s4;
-    if (sp10 != 0)
-        D_800A26E0ClearRestore[0] = sp10;
+        chunk = left;
+        if (!(left < 0x401)) {
+            chunk = 0x400;
+        } else {
+            more = 0;
+        }
+        _spu_t(2, addr);
+        _spu_t(1);
+        _spu_t(3, D_800A22A0Clear, chunk);
+        WaitEvent(D_800A2298Clear[0]);
+        left -= 0x400;
+        addr += 0x400;
+    } while (more != 0);
+    if (transModeCleared != 0) {
+        D_800A26C4ClearWrite[0] = oldTransMode;
+    }
+    if (callback != 0) {
+        D_800A26E0ClearRestore = callback;
+    }
     return 0;
 }
 
